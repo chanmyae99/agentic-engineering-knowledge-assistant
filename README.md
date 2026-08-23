@@ -115,7 +115,8 @@ The backend also integrates with external services including **OpenAI**, **Serpe
 
 ### 5.1 Architecture Diagram
 
-<img width="1536" height="1024" alt="system_architecture" src="https://github.com/user-attachments/assets/7b003961-9f84-421c-9a74-4505d9586f78" />
+<img width="1266" height="844" alt="ststen_arcgutecture" src="https://github.com/user-attachments/assets/33e9c711-7ff2-44f2-8829-8e1ad8c83718" />
+
 
 
 
