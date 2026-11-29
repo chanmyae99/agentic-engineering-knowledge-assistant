@@ -7,6 +7,7 @@ class SourceReference(BaseModel):
     """Reference to a retrieved source."""
 
     document_name: str
+    excerpt: str | None = None
     page: int | None = None
     location: str | None = None
     score: float

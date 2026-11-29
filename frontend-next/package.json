@@ -1,0 +1,8 @@
+{
+  "name": "engineering-knowledge-chat",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {"dev": "next dev", "build": "next build", "start": "next start"},
+  "dependencies": {"next": "^16.4.6", "react": "^19", "react-dom": "^19", "react-markdown": "^10"},
+  "devDependencies": {"typescript": "^5", "@types/node": "^22", "@types/react": "^19", "@types/react-dom": "^19"}
+}

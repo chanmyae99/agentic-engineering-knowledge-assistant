@@ -268,6 +268,7 @@ class AgentService:
                 source_type="internal",
                 title=source.document_name,
                 location=source.location,
+                excerpt=source.excerpt,
                 score=source.score,
             )
             for source in rag_response.sources
@@ -360,6 +361,7 @@ class AgentService:
                 source_type="web",
                 title=result.title,
                 url=result.link,
+                excerpt=result.snippet,
             )
             for result in web_response.results
         ]

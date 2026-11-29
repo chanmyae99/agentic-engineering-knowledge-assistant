@@ -10,6 +10,7 @@ class AgentSource(BaseModel):
 
     title: str
 
+    excerpt: str | None = None
     location: str | None = None
 
     url: str | None = None

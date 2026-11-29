@@ -1013,3 +1013,15 @@ This project was developed for **academic and demonstration purposes**.
 The Engineering Knowledge Assistant uses AI-generated responses and may occasionally produce incomplete or inaccurate information. For safety-critical engineering decisions, users should verify information against the **cited source documents, official standards and applicable workplace safety requirements**.
 
 ---
+
+### Next.js chat UI
+
+Run FastAPI with the existing backend configuration, then start the new client with Node.js 22 or later:
+
+```sh
+cd frontend-next
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000/chat. The Next.js server forwards questions to FastAPI at http://127.0.0.1:8000/chat. To use another backend, set `BACKEND_URL` in `frontend-next/.env.local` to its base URL. Expand a source beneath an answer to inspect the retrieved passage. Conversation turns are displayed for the current page session. Each request sends only its question to FastAPI.

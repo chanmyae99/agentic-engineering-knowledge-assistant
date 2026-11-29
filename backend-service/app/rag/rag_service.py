@@ -76,6 +76,7 @@ class RAGService:
                         chunk.document_id,
                     )
                 ),
+                excerpt=chunk.content,
                 page=chunk.metadata.get("page"),
                 location=self._build_source_location(chunk),
                 score=chunk.score,
@@ -136,15 +137,17 @@ class RAGService:
 
         sources = [
             SourceReference(
-            document_name=str(
-                chunk.metadata.get(
-                    "document_name",
-                    chunk.document_id,
-                )
-            ),
-            page=chunk.metadata.get("page"),
-            location=self._build_source_location(chunk),
-            score=chunk.score,)
+                document_name=str(
+                    chunk.metadata.get(
+                        "document_name",
+                        chunk.document_id,
+                    )
+                ),
+                excerpt=chunk.content,
+                page=chunk.metadata.get("page"),
+                location=self._build_source_location(chunk),
+                score=chunk.score,
+            )
             for chunk in chunks
         ]
 
