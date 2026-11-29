@@ -16,26 +16,33 @@ function webUrl(value?: string | null) {
 function DocumentImage({ image }: { image: SourceImage }) {
   const [failed, setFailed] = useState(false);
   const url = '/api/images/' + encodeURIComponent(image.image_id);
+  if (failed) return <details className="missing">
+    <summary>Preview unavailable{image.page != null && ' · Page ' + image.page}</summary>
+    <p>{image.document_name}</p><p>{image.caption}</p>
+    <button type="button" className="textButton" onClick={() => setFailed(false)}>Reload preview</button>
+  </details>;
   return <figure>
-    {failed ? <p>Image unavailable. <button type="button" onClick={() => setFailed(false)}>Retry image</button></p>
-      : <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={image.caption} onError={() => setFailed(true)} /></a>}
+    <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={image.caption} onError={() => setFailed(true)} /></a>
     <figcaption>{image.document_name}{image.page != null && ' · Page ' + image.page}</figcaption>
   </figure>;
 }
 
 function Evidence({ reply }: { reply: Reply }) {
-  return <>
-    {reply.images.length > 0 && <section><h3>Document images</h3><div className="gallery">{reply.images.slice(0, 2).map(image => <DocumentImage key={image.image_id} image={image} />)}</div></section>}
-    {reply.sources.length > 0 && <section aria-label="Retrieved sources">
-      <h3>Sources</h3>
-      {reply.sources.map((source, index) => <details key={index}>
+  return <div className="references">
+    {reply.sources.length > 0 && <details className="group">
+      <summary>Sources <span>{reply.sources.length}</span></summary>
+      {reply.sources.map((source, index) => <details className="source" key={index}>
         <summary>{source.title}{source.location && <small> · {source.location}</small>}</summary>
         {source.excerpt && <blockquote>{source.excerpt}</blockquote>}
         {webUrl(source.url) && <a href={webUrl(source.url)} target="_blank" rel="noreferrer">Open original source</a>}
         {!source.excerpt && !webUrl(source.url) && <p>Only the document reference is available.</p>}
       </details>)}
-    </section>}
-  </>;
+    </details>}
+    {reply.images.length > 0 && <details className="group">
+      <summary>Document images <span>{reply.images.length}</span></summary>
+      <div className="gallery">{reply.images.map(image => <DocumentImage key={image.image_id} image={image} />)}</div>
+    </details>}
+  </div>;
 }
 
 export default function Chat() {
@@ -44,12 +51,13 @@ export default function Chat() {
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
-  const latest = useRef<HTMLElement>(null);
+  const scrollArea = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
   const input = useRef<HTMLTextAreaElement>(null);
-
   useEffect(() => {
-    latest.current?.scrollIntoView({ block: 'start' });
-  }, [turns.length]);
+    const area = scrollArea.current;
+    if (area && follow.current) area.scrollTop = area.scrollHeight;
+  }, [turns]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -57,6 +65,7 @@ export default function Chat() {
     if (!question || active.current) return;
     const controller = new AbortController();
     active.current = controller;
+    follow.current = true;
     setBusy(true);
     setDraft('');
     setTurns(previous => [...previous, { question }]);
@@ -105,29 +114,33 @@ export default function Chat() {
   }
 
   return <main>
-    <header><span className="mark" aria-hidden="true">K</span> Engineering Knowledge Assistant</header>
+    <header><div className="bar"><span className="mark" aria-hidden="true">K</span><strong>Engineering Knowledge Assistant</strong></div></header>
+    <div className="scrollArea" ref={scrollArea} onScroll={event => {
+      const area = event.currentTarget;
+      follow.current = area.scrollHeight - area.scrollTop - area.clientHeight < 64;
+    }}><div className="thread">
     {!turns.length && <section className="intro">
-      <h1>Ask the engineering<br />knowledge base.</h1>
-      <p>Explore engineering procedures and inspect the sources behind each answer.</p>
+      <h1>What are you working on?</h1>
+      <p>Ask about an engineering procedure and check the original document passages.</p>
       <button className="example" onClick={() => { setDraft(example); input.current?.focus(); }}>{example}</button>
     </section>}
-    <div aria-label="Conversation">{turns.map((turn, index) => <article key={index} ref={index === turns.length - 1 ? latest : undefined}>
-      <h2>{turn.question}</h2>
+    <div aria-label="Conversation">{turns.map((turn, index) => <article key={index}>
+      <div className="question">{turn.question}</div>
       {busy && index === turns.length - 1 && !turn.reply && <p role="status">Searching for sources…</p>}
-      {turn.reply && <><Markdown>{turn.reply.answer}</Markdown><Evidence reply={turn.reply} /></>}
+      {turn.reply && <><div className="answer"><Markdown>{turn.reply.answer}</Markdown></div><Evidence reply={turn.reply} /></>}
       {turn.error && <p role="alert">{turn.error}</p>}
-    </article>)}</div>
-    <form onSubmit={submit}>
+    </article>)}</div></div></div>
+    <footer><form onSubmit={submit}>
       <label htmlFor="question">Your question</label>
-      <textarea id="question" ref={input} maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Ask about an engineering procedure…" rows={2} onKeyDown={event => {
+      <textarea id="question" ref={input} maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Ask about an engineering procedure…" rows={1} onKeyDown={event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
           event.preventDefault();
           event.currentTarget.form?.requestSubmit();
         }
       }} />
-      <div className="actions"><span>Shift + Enter for a new line</span>{busy
+      <div className="actions">{busy
         ? <button type="button" onClick={() => active.current?.abort()}>Stop</button>
         : <button type="submit" disabled={!draft.trim()}>Send</button>}</div>
-    </form>
+    </form></footer>
   </main>;
 }

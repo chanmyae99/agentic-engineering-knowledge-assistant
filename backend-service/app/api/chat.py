@@ -20,7 +20,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import mimetypes
+from io import BytesIO
+from PIL import Image, UnidentifiedImageError
 from contextlib import suppress
 from uuid import UUID
 from typing import Annotated
@@ -164,12 +165,20 @@ def get_chat_image(
     record = container.image_repository.get_blob_location(image_id)
     if not record:
         raise HTTPException(404, "Image not found")
-    mime_type = record["mime_type"] or mimetypes.guess_type(record["image_blob_name"] or "")[0]
-    if mime_type not in {"image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff"}:
-        raise HTTPException(415, "Image format unavailable")
     try:
         data = container.blob_storage.download_blob(record["image_container"], record["image_blob_name"])
     except FileNotFoundError:
         raise HTTPException(404, "Image file missing")
+    # Older ingestion records can have generic or missing content types.
+    try:
+        with Image.open(BytesIO(data)) as preview:
+            mime_type = Image.MIME.get(preview.format)
+            if mime_type not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
+                converted = BytesIO()
+                preview.convert("RGBA").save(converted, format="PNG")
+                data = converted.getvalue()
+                mime_type = "image/png"
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise HTTPException(415, "Stored file cannot be rendered as an image")
     return Response(data, media_type=mime_type,
                     headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"})
