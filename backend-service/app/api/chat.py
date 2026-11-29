@@ -17,7 +17,17 @@ kept outside this API layer and handled by AgentService.
 
 from __future__ import annotations
 
+import asyncio
+import json
+import logging
+import mimetypes
+from contextlib import suppress
+from uuid import UUID
 from typing import Annotated
+
+from fastapi.responses import Response, StreamingResponse
+from app.core.container import ServiceContainer
+from app.api.dependencies import get_service_container
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -101,3 +111,65 @@ async def chat(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=str(exc),
         ) from exc
+
+
+@router.post("/stream")
+async def stream_chat(
+    request: ChatRequest,
+    agent_service: Annotated[AgentService, Depends(get_agent_service)],
+):
+    async def events():
+        queue = asyncio.Queue(maxsize=32)
+
+        async def send_delta(text: str):
+            await queue.put({"type": "delta", "text": text})
+
+        async def generate():
+            try:
+                reply = await agent_service.answer(request.question, on_delta=send_delta)
+                payload = {
+                    "answer": reply.answer,
+                    "sources": [source.model_dump() for source in reply.sources],
+                    "images": [
+                        image.model_dump(include={"image_id", "caption", "document_name", "page"})
+                        for image in reply.images
+                    ],
+                }
+                await queue.put({"type": "done", "reply": payload})
+            except Exception:
+                logging.getLogger(__name__).exception("Chat generation failed")
+                await queue.put({"type": "error", "message": "Answer generation was interrupted. Please try again."})
+
+        task = asyncio.create_task(generate())
+        try:
+            while True:
+                event = await queue.get()
+                yield json.dumps(event) + "\n"
+                if event["type"] != "delta":
+                    break
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    return StreamingResponse(events(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@router.get("/images/{image_id}")
+def get_chat_image(
+    image_id: UUID,
+    container: Annotated[ServiceContainer, Depends(get_service_container)],
+):
+    record = container.image_repository.get_blob_location(image_id)
+    if not record:
+        raise HTTPException(404, "Image not found")
+    mime_type = record["mime_type"] or mimetypes.guess_type(record["image_blob_name"] or "")[0]
+    if mime_type not in {"image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff"}:
+        raise HTTPException(415, "Image format unavailable")
+    try:
+        data = container.blob_storage.download_blob(record["image_container"], record["image_blob_name"])
+    except FileNotFoundError:
+        raise HTTPException(404, "Image file missing")
+    return Response(data, media_type=mime_type,
+                    headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"})

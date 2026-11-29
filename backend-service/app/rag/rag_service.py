@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app.embedding.embedding_service import EmbeddingService
 from app.embedding.models import EmbeddingVector
-from app.rag.llm_client import LLMClient
+from app.rag.llm_client import DeltaSink, LLMClient
 from app.rag.models import RAGResponse, SourceReference
 from app.retrieval.models import RetrievedChunk
 from app.rag.prompt_builder import PromptBuilder
@@ -119,6 +119,7 @@ class RAGService:
         self,
         question: str,
         chunks: list[RetrievedChunk],
+        on_delta: DeltaSink | None = None,
     ) -> RAGResponse:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Question must not be empty.")
@@ -133,7 +134,7 @@ class RAGService:
             chunks=chunks,
         )
 
-        answer = await self._llm_client.generate(prompt)
+        answer = await self._llm_client.generate(prompt, on_delta=on_delta)
 
         sources = [
             SourceReference(

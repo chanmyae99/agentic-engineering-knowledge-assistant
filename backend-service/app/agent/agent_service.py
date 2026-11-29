@@ -9,7 +9,7 @@ from app.agent.models import (
 )
 from app.agent.prompt_builder import AgentPromptBuilder
 from app.embedding.embedding_service import EmbeddingService
-from app.rag.llm_client import LLMClient
+from app.rag.llm_client import DeltaSink, LLMClient
 from app.rag.rag_service import RAGService
 from app.retrieval.models import RetrievedChunk, RetrievedImage
 from app.retrieval.retrieval_service import RetrievalService
@@ -96,6 +96,7 @@ class AgentService:
     async def answer(
         self,
         question: str,
+        on_delta: DeltaSink | None = None,
     ) -> AgentResponse:
         """
         Answer a user question using internal RAG or web fallback.
@@ -152,6 +153,7 @@ class AgentService:
                 question=cleaned_question,
                 chunks=chunks,
                 images=images,
+                on_delta=on_delta,
                 highest_score=highest_score,
             )
 
@@ -166,6 +168,7 @@ class AgentService:
             highest_score=highest_score,
             retrieved_chunk_count=len(chunks),
             route_reason=route_reason,
+            on_delta=on_delta,
         )
         
     async def evaluate_query(
@@ -250,6 +253,7 @@ class AgentService:
         chunks: list[RetrievedChunk],
         images: list[RetrievedImage],
         highest_score: float,
+        on_delta: DeltaSink | None = None,
     ) -> AgentResponse:
         """
         Generate an answer grounded in internal document chunks.
@@ -261,6 +265,7 @@ class AgentService:
         rag_response = await self._rag_service.answer_from_chunks(
             question=question,
             chunks=chunks,
+            on_delta=on_delta,
         )
 
         sources = [
@@ -293,7 +298,7 @@ class AgentService:
                     container_name=image.image_container,
                     blob_name=image.image_blob_name,
                     expiry_minutes=30,
-                ),
+                ) if on_delta is None else None,
             )
             for image in images
         ]
@@ -318,6 +323,7 @@ class AgentService:
         highest_score: float,
         retrieved_chunk_count: int,
         route_reason: str,
+        on_delta: DeltaSink | None = None,
     ) -> AgentResponse:
         """
         Generate an answer from Serper web-search results.
@@ -354,7 +360,7 @@ class AgentService:
             results=web_response.results,
         )
 
-        answer = await self._llm_client.generate(prompt)
+        answer = await self._llm_client.generate(prompt, on_delta=on_delta)
 
         sources = [
             AgentSource(

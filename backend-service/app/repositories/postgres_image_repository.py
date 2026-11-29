@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
@@ -45,6 +46,13 @@ class PostgresImageRepository(ImageRepository):
         session_factory: sessionmaker[Session] = SessionLocal,
     ) -> None:
         self._session_factory = session_factory
+
+    def get_blob_location(self, image_id: UUID):
+        with self._session_factory() as session:
+            return session.execute(text("""
+                SELECT image_container, image_blob_name, mime_type
+                FROM document_images WHERE id = :image_id
+            """), {"image_id": image_id}).mappings().first()
 
     def semantic_search(
         self,

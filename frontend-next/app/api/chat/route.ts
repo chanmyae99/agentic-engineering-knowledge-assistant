@@ -6,9 +6,9 @@ export async function POST(request: Request) {
   }
 
   const backend = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
-  const timeout = AbortSignal.timeout(60_000);
+  const timeout = AbortSignal.timeout(180_000);
   try {
-    const response = await fetch(backend.replace(/\/$/, '') + '/chat', {
+    const response = await fetch(backend.replace(/\/$/, '') + '/chat/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question }),
@@ -16,11 +16,10 @@ export async function POST(request: Request) {
       cache: 'no-store',
     });
     if (!response.ok) throw new Error('Upstream request failed');
-    const result = await response.json();
-    if (typeof result?.answer !== 'string' || !Array.isArray(result.sources)) {
-      throw new Error('Invalid chat response');
-    }
-    return Response.json({ answer: result.answer, sources: result.sources, images: result.images ?? [] });
+    return new Response(response.body, { headers: {
+      'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store, no-transform',
+      'X-Accel-Buffering': 'no',
+    } });
   } catch {
     const error = timeout.aborted ? 'The request timed out. Please try again.' : 'The knowledge service is unavailable. Please try again.';
     return Response.json({ error }, { status: timeout.aborted ? 504 : 502 });
