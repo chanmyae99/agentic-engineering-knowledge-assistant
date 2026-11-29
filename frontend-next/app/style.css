@@ -41,3 +41,6 @@ form:focus-within { border-color: #327765; }
 textarea { flex: 1; min-width: 0; resize: none; border: 0; background: transparent; padding: .5rem .65rem; field-sizing: content; min-height: 2.5rem; max-height: 6rem; }
 label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :focus-visible { outline: 2px solid #297794; outline-offset: 2px; }
+.references h3 { margin: .85rem 0 .45rem; font-size: .95rem; }
+.references .gallery { margin-left: 0; }
+.imageNote { color: #52645d; font-size: .875rem; }

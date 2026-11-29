@@ -50,8 +50,11 @@ class PostgresImageRepository(ImageRepository):
     def get_blob_location(self, image_id: UUID):
         with self._session_factory() as session:
             return session.execute(text("""
-                SELECT image_container, image_blob_name, mime_type
-                FROM document_images WHERE id = :image_id
+                SELECT i.image_container, i.image_blob_name, i.page_number,
+                       i.metadata->>'xref' AS xref, d.source_container,
+                       d.source_blob_name, d.checksum
+                FROM document_images i JOIN documents d ON d.id = i.document_id
+                WHERE i.id = :image_id
             """), {"image_id": image_id}).mappings().first()
 
     def semantic_search(

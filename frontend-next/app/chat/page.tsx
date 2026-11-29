@@ -6,7 +6,7 @@ import Markdown from 'react-markdown';
 type Source = { title: string; location?: string | null; excerpt?: string | null; url?: string | null };
 type SourceImage = { image_id: string; page?: number | null; caption: string; document_name: string };
 type Reply = { answer: string; sources: Source[]; images: SourceImage[] };
-type Turn = { question: string; reply?: Reply; error?: string };
+type Turn = { question: string; reply?: Reply; error?: string; complete?: boolean };
 const example = 'What PPE should employees wear?';
 
 function webUrl(value?: string | null) {
@@ -17,7 +17,7 @@ function DocumentImage({ image }: { image: SourceImage }) {
   const [failed, setFailed] = useState(false);
   const url = '/api/images/' + encodeURIComponent(image.image_id);
   if (failed) return <details className="missing">
-    <summary>Preview unavailable{image.page != null && ' · Page ' + image.page}</summary>
+    <summary>Image could not load{image.page != null && ' · Page ' + image.page}</summary>
     <p>{image.document_name}</p><p>{image.caption}</p>
     <button type="button" className="textButton" onClick={() => setFailed(false)}>Reload preview</button>
   </details>;
@@ -38,10 +38,10 @@ function Evidence({ reply }: { reply: Reply }) {
         {!source.excerpt && !webUrl(source.url) && <p>Only the document reference is available.</p>}
       </details>)}
     </details>}
-    {reply.images.length > 0 && <details className="group">
-      <summary>Document images <span>{reply.images.length}</span></summary>
+    {reply.images.length > 0 ? <section aria-label="Document images">
+      <h3>Document images</h3>
       <div className="gallery">{reply.images.map(image => <DocumentImage key={image.image_id} image={image} />)}</div>
-    </details>}
+    </section> : <p className="imageNote">No document images were returned for this answer.</p>}
   </div>;
 }
 
@@ -95,7 +95,7 @@ export default function Chat() {
             answer += event.text;
             update({ reply: { answer, sources: [], images: [] } });
           } else if (event.type === 'done') {
-            update({ reply: event.reply });
+            update({ reply: event.reply, complete: true });
             completed = true;
           } else if (event.type === 'error') {
             throw new Error(event.message);
@@ -127,7 +127,7 @@ export default function Chat() {
     <div aria-label="Conversation">{turns.map((turn, index) => <article key={index}>
       <div className="question">{turn.question}</div>
       {busy && index === turns.length - 1 && !turn.reply && <p role="status">Searching for sources…</p>}
-      {turn.reply && <><div className="answer"><Markdown>{turn.reply.answer}</Markdown></div><Evidence reply={turn.reply} /></>}
+      {turn.reply && <><div className="answer"><Markdown>{turn.reply.answer}</Markdown></div>{turn.complete && <Evidence reply={turn.reply} />}</>}
       {turn.error && <p role="alert">{turn.error}</p>}
     </article>)}</div></div></div>
     <footer><form onSubmit={submit}>

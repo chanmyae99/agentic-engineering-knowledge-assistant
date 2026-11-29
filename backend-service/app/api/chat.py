@@ -17,6 +17,8 @@ kept outside this API layer and handled by AgentService.
 
 from __future__ import annotations
 
+import hashlib
+import fitz
 import asyncio
 import json
 import logging
@@ -168,7 +170,21 @@ def get_chat_image(
     try:
         data = container.blob_storage.download_blob(record["image_container"], record["image_blob_name"])
     except FileNotFoundError:
-        raise HTTPException(404, "Image file missing")
+        # Ingestion keeps the original PDF and the embedded image reference.
+        xref = record["xref"]
+        page = record["page_number"]
+        if not page or not str(xref).isdigit() or not record["source_blob_name"].lower().endswith(".pdf"):
+            raise HTTPException(404, "The extracted image is missing from storage")
+        try:
+            source = container.blob_storage.download_blob(record["source_container"], record["source_blob_name"])
+        except FileNotFoundError:
+            raise HTTPException(404, "The extracted image and source PDF are missing")
+        if record["checksum"] and hashlib.sha256(source).hexdigest() != record["checksum"]:
+            raise HTTPException(409, "The source PDF has changed since indexing")
+        with fitz.open(stream=source, filetype="pdf") as pdf:
+            if not 1 <= page <= len(pdf) or int(xref) not in {item[0] for item in pdf[page - 1].get_images()}:
+                raise HTTPException(404, "Embedded image missing from the cited page")
+            data = pdf.extract_image(int(xref))["image"]
     # Older ingestion records can have generic or missing content types.
     try:
         with Image.open(BytesIO(data)) as preview:
