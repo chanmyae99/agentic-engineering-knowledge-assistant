@@ -1025,3 +1025,5 @@ npm run dev
 ```
 
 Open http://localhost:3000/chat. The Next.js server forwards questions to FastAPI at http://127.0.0.1:8000/chat. To use another backend, set `BACKEND_URL` in `frontend-next/.env.local` to its base URL. Expand a source beneath an answer to inspect the retrieved passage. Conversation turns are displayed for the current page session. Each request sends only its question to FastAPI.
+
+Set `PUBLIC_DEMO=true` in the backend environment for text-only chat with the existing PostgreSQL index. This mode skips Azure initialization and image retrieval and disables ingestion and evaluation routes. OpenAI and Serper credentials are still required.

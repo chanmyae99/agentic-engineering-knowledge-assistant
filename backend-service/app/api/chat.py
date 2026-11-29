@@ -164,6 +164,8 @@ def get_chat_image(
     image_id: UUID,
     container: Annotated[ServiceContainer, Depends(get_service_container)],
 ):
+    if container.blob_storage is None:
+        raise HTTPException(404, "Document images are disabled")
     record = container.image_repository.get_blob_location(image_id)
     if not record:
         raise HTTPException(404, "Image not found")

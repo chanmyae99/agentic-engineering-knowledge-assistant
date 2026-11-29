@@ -39,7 +39,7 @@ class AgentService:
         rag_service: RAGService,
         serper_client: SerperClient,
         llm_client: LLMClient,
-        blob_storage: AzureBlobStorage,
+        blob_storage: AzureBlobStorage | None,
         retrieval_score_threshold: float,
         web_top_k: int = 5,
         image_top_k: int = 3,
@@ -144,10 +144,12 @@ class AgentService:
             chunks=chunks,
             highest_score=highest_score,
         ):
-            images = self._retrieval_service.retrieve_images(
-                query_embedding=embedding_values,
-                top_k=self._image_top_k,
-            )
+            images = []
+            if self._blob_storage is not None:
+                images = self._retrieval_service.retrieve_images(
+                    query_embedding=embedding_values,
+                    top_k=self._image_top_k,
+                )
 
             return await self._answer_from_internal_documents(
                 question=cleaned_question,
@@ -217,9 +219,11 @@ class AgentService:
             chunks=chunks,
             highest_score=highest_score,
         ):
-            images = self._retrieval_service.retrieve_images(
-                query_embedding=embedding_values,
-            )
+            images = []
+            if self._blob_storage is not None:
+                images = self._retrieval_service.retrieve_images(
+                    query_embedding=embedding_values,
+                )
 
             response = (
                 await self._answer_from_internal_documents(

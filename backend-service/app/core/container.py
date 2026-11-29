@@ -118,14 +118,13 @@ class ServiceContainer:
         # --------------------------------------------------------------
 
 
-        azure_connection_string = self._require_setting(
-            value=settings.azure_storage_connection_string,
-            setting_name="AZURE_STORAGE_CONNECTION_STRING",
-        )
-
-        self.blob_storage = AzureBlobStorage(
-            connection_string=azure_connection_string,
-        )
+        self.blob_storage = None
+        if not settings.public_demo:
+            azure_connection_string = self._require_setting(
+                value=settings.azure_storage_connection_string,
+                setting_name="AZURE_STORAGE_CONNECTION_STRING",
+            )
+            self.blob_storage = AzureBlobStorage(connection_string=azure_connection_string)
 
         # --------------------------------------------------------------
         # Agent
