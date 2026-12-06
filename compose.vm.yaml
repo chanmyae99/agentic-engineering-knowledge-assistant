@@ -1,0 +1,15 @@
+# VM staging: docker compose -f docker-compose.yml -f compose.vm.yaml up -d --build
+# Requires Docker Compose v2.24.4+. Set POSTGRES_PASSWORD in the VM's root .env
+# before first startup; use a URL-safe random value (e.g. openssl rand -hex 32).
+services:
+  database:
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a database password on the VM}
+  backend:
+    ports: !reset []
+    environment:
+      PUBLIC_DEMO: "true"
+  frontend:
+    ports: !override
+      - "127.0.0.1:8501:8501"
